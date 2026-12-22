@@ -49,7 +49,7 @@ class RRF:
         for q_id in fused:
             t0 = time.perf_counter()
             pinned_ids = list(first_result[q_id].keys())[:guard_k] if q_id in first_result else list()
-            merged_ids = list(dict.fromkeys(pinned_ids + list(fused[q_id].keys())))
+            merged_ids = list(dict.fromkeys(pinned_ids + list(fused[q_id].keys())))[:self.cutoff]
             protected_fused[q_id] = {
                 doc_id: fused[q_id][doc_id] + (first_result[q_id][doc_id] if doc_id in first_result[q_id] else float(0)) for doc_id in merged_ids
             }
