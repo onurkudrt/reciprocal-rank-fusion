@@ -19,11 +19,14 @@ class RRF:
 
         for result in results:
             for q_id, docs in result.items():
+                # Ensure given docs were ranked
+                randked_docs = sorted(docs, key=docs.get, reverse=True)
+
                 fused.setdefault(q_id, {})
                 fusion_ms.setdefault(q_id, 0.0)
                 t_start = time.perf_counter()
-                for rank, doc_id in enumerate(docs, start=1):
-                    fused[q_id][doc_id] += fused[q_id].get(doc_id, 0.0) + 1 / (self.k + rank)
+                for rank, doc_id in enumerate(randked_docs, start=1):
+                    fused[q_id][doc_id] = fused[q_id].get(doc_id, 0.0) + (1 / (self.k + rank))
                 fusion_ms[q_id] += (time.perf_counter() - t_start) * 1000.0
 
         for q_id in fused.keys():
@@ -34,7 +37,7 @@ class RRF:
 
         return fused, fusion_ms
   
-    def quota_protected(self, guard_k: int=5, *results: search_result) -> tuple[search_result, search_metric_result]:
+    def quota_protected(self, *results: search_result, guard_k: int = 5) -> tuple[search_result, search_metric_result]:
         """
         Merges the given two or more rank results by reserving `K` items on the top of the rank which are coming from first argument rank result with standard RRF.
         """
@@ -46,7 +49,7 @@ class RRF:
         for q_id in fused:
             t0 = time.perf_counter()
             pinned_ids = list(first_result[q_id].keys())[:guard_k] if q_id in first_result else list()
-            merged_ids = pinned_ids + list(fused[q_id].keys())
+            merged_ids = list(dict.fromkeys(pinned_ids + list(fused[q_id].keys())))
             protected_fused[q_id] = {
                 doc_id: fused[q_id][doc_id] + (first_result[q_id][doc_id] if doc_id in first_result[q_id] else float(0)) for doc_id in merged_ids
             }
